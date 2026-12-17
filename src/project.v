@@ -1,27 +1,51 @@
-/*
- * Copyright (c) 2024 Your Name
- * SPDX-License-Identifier: Apache-2.0
- */
-
 `default_nettype none
 
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module tt_um_quaarrd_alu (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
 );
+  // 6-bit ALU with registered inputs and outputs
+  // a = ui_in[5:0], b = uio_in[5:0], op = {ui_in[7:6], uio_in[6]}
+  reg [5:0] a, b, y;
+  reg [2:0] op;
+  reg       zero;
+  reg [5:0] r;
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      a <= 6'd0; b <= 6'd0; op <= 3'd0;
+    end else begin
+      a <= ui_in[5:0];
+      b <= uio_in[5:0];
+      op <= {ui_in[7:6], uio_in[6]};
+    end
+  end
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+  always @(*) begin
+    case (op)
+      3'd0: r = a + b;
+      3'd1: r = a - b;
+      3'd2: r = a & b;
+      3'd3: r = a | b;
+      3'd4: r = a ^ b;
+      3'd5: r = a << 1;
+      default: r = 6'd0;
+    endcase
+  end
 
+  always @(posedge clk) begin
+    y <= r;
+    zero <= (r == 6'd0);
+  end
+
+  assign uo_out  = {1'b0, zero, y};
+  assign uio_out = 8'b0;
+  assign uio_oe  = 8'b0;
+  wire _unused = &{ena, uio_in[7], 1'b0};
 endmodule
